@@ -73,12 +73,12 @@ function AlbumsLayoutContent({ children }: { children: React.ReactNode }) {
 				/>
 			) : null}
 
-			{isConnected || pathname.startsWith("/albums/up-next") ? (
+			{isConnected ||
+			pathname.startsWith("/albums/up-next") ||
+			pathname.startsWith("/albums/list") ? (
 				<div
 					className={
-						showHistorySync
-							? "mt-2 [--albums-sticky-inset:1.5rem]"
-							: undefined
+						showHistorySync ? "mt-2 [--albums-sticky-inset:1.5rem]" : undefined
 					}
 				>
 					{children}

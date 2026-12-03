@@ -32,6 +32,12 @@ export const APP_NAV_GROUPS: AppNavGroup[] = [
 				matchPrefixes: ["/albums/rated"],
 			},
 			{
+				id: "year-list",
+				label: "2026 list",
+				href: "/albums/list/2026",
+				matchPrefixes: ["/albums/list"],
+			},
+			{
 				id: "queue",
 				label: "Queue",
 				href: "/albums/up-next",

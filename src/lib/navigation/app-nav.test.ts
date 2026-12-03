@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { APP_NAV_GROUPS, isNavItemActive } from "./app-nav";
 
-test("My Albums peers are Listens, Rankings, Queue, Library", () => {
+test("My Albums peers are Listens, Rankings, 2026 list, Queue, Library", () => {
 	const group = APP_NAV_GROUPS.find((g) => g.id === "my-albums");
 	assert.ok(group);
 	assert.deepEqual(
 		group.items.map((i) => i.label),
-		["Listens", "Rankings", "Queue", "Library"],
+		["Listens", "Rankings", "2026 list", "Queue", "Library"],
 	);
 });
 
