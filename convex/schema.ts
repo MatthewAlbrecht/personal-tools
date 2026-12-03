@@ -1298,6 +1298,36 @@ export default defineSchema({
 		.index("by_userId_albumId", ["userId", "albumId"])
 		.index("by_userId_lastListenedAt", ["userId", "lastListenedAt"]),
 
+	// Year list (ranking one release year by hand). The pool is every album
+	// released that year that the user has heard; name and artist are copied in
+	// so list and search reads never touch spotifyAlbums (rawData is large).
+	albumYearPool: defineTable({
+		userId: v.string(),
+		year: v.number(),
+		albumId: v.id("spotifyAlbums"),
+		name: v.string(),
+		artistName: v.string(),
+		searchText: v.string(),
+		lastListenedAt: v.number(),
+		source: v.union(v.literal("listen"), v.literal("seed")),
+	})
+		.index("by_user_year_album", ["userId", "year", "albumId"])
+		.index("by_user_year_lastListenedAt", ["userId", "year", "lastListenedAt"])
+		.searchIndex("search_text", {
+			searchField: "searchText",
+			filterFields: ["userId", "year"],
+		}),
+
+	albumYearListEntries: defineTable({
+		userId: v.string(),
+		year: v.number(),
+		poolId: v.id("albumYearPool"),
+		albumId: v.id("spotifyAlbums"),
+		position: v.number(),
+	})
+		.index("by_user_year_position", ["userId", "year", "position"])
+		.index("by_user_year_album", ["userId", "year", "albumId"]),
+
 	userAlbumListens: defineTable({
 		userId: v.string(),
 		albumId: v.id("spotifyAlbums"), // Reference to spotifyAlbums

@@ -1,6 +1,7 @@
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { upsertAlbumYearPoolRow } from "../model/albumYearPool";
 import { upsertAlbumLibraryProjection } from "./albumLibraryProjection";
 import { syncListenFilterFieldsForUserAlbum } from "./albumListenDenormalized";
 import { normalizeAlbumTitle, normalizeArtistName } from "./albumMatching";
@@ -108,6 +109,12 @@ export async function recordManualListenForAlbum(
 	}
 
 	await syncListenFilterFieldsForUserAlbum(ctx, args.userId, args.albumId);
+	await upsertAlbumYearPoolRow(ctx, {
+		userId: args.userId,
+		albumId: args.albumId,
+		lastListenedAt: args.listenedAt,
+		source: "listen",
+	});
 
 	await ctx.runMutation(
 		internal.forLaterAlbums.refreshFilterProjectionsForUserAlbum,

@@ -55,6 +55,7 @@ import {
 	recordManualListenForAlbum,
 } from "./_utils/manualAlbum";
 import { upsertSpotifyAlbumRecord } from "./_utils/upsertSpotifyAlbumRecord";
+import { upsertAlbumYearPoolRow } from "./model/albumYearPool";
 import { buildSpotifyAlbumListItems } from "./_utils/spotify_album_list";
 import { requireAuth } from "./auth";
 import schema from "./schema";
@@ -3188,6 +3189,12 @@ export const recordAlbumListen = mutation({
 			args.userId,
 			args.albumId,
 		);
+		await upsertAlbumYearPoolRow(ctx, {
+			userId: args.userId,
+			albumId: args.albumId,
+			lastListenedAt: args.latestPlayedAt,
+			source: "listen",
+		});
 		await refreshForLaterProjectionsForUserAlbum(ctx, {
 			userId: args.userId,
 			albumId: args.albumId,
@@ -3593,6 +3600,12 @@ async function recalcUserAlbumListenStats(
 	}
 
 	await syncListenFilterFieldsForUserAlbum(ctx, userId, albumId);
+	await upsertAlbumYearPoolRow(ctx, {
+		userId,
+		albumId,
+		lastListenedAt: stats.lastListenedAt,
+		source: "listen",
+	});
 }
 
 export const searchSpotifyAlbumsByTitleKey = query({

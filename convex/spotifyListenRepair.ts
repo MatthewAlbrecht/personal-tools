@@ -17,6 +17,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery } from "./_generated/server";
 import { upsertAlbumLibraryProjection } from "./_utils/albumLibraryProjection";
 import { syncListenFilterFieldsForUserAlbum } from "./_utils/albumListenDenormalized";
+import { upsertAlbumYearPoolRow } from "./model/albumYearPool";
 
 export const listSyncLogsPage = internalQuery({
 	args: {
@@ -243,6 +244,12 @@ export const applyRepairCandidates = internalMutation({
 			}
 
 			await syncListenFilterFieldsForUserAlbum(ctx, args.userId, album._id);
+			await upsertAlbumYearPoolRow(ctx, {
+				userId: args.userId,
+				albumId: album._id,
+				lastListenedAt: candidate.latestPlayedAt,
+				source: "listen",
+			});
 
 			await ctx.runMutation(
 				internal.forLaterAlbums.refreshFilterProjectionsForUserAlbum,

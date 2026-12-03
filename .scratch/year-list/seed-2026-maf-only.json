@@ -1,0 +1,133 @@
+{
+ "userId": "moose",
+ "albums": [
+  {
+   "spotifyAlbumId": "0lJPeenR7JbVGYIj1g4d3g",
+   "name": "An Eraser And A Maze",
+   "artistName": "Modest Mouse",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b2730f59e70cb733ff40c9a4e638",
+   "releaseDate": "2026-06-05",
+   "totalTracks": 15
+  },
+  {
+   "spotifyAlbumId": "1KR1VedU3v1ZeVz0S1HPDL",
+   "name": "NEVER ENOUGH: VERSIONS",
+   "artistName": "Turnstile",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273038299eec9d8e7fbf379214f",
+   "releaseDate": "2026-08-28",
+   "totalTracks": 36
+  },
+  {
+   "spotifyAlbumId": "1NvEREkYavBmKy1ikoeAay",
+   "name": "Sun of Amen",
+   "artistName": "Alex Amen",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b2733a636da697ff89ad35ce8c09",
+   "releaseDate": "2026-06-12",
+   "totalTracks": 10
+  },
+  {
+   "spotifyAlbumId": "2eFG4wew1DIqnqygr3UeYN",
+   "name": "Lithic",
+   "artistName": "Laura Misch",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273f38fb136aa584d277f35cf2a",
+   "releaseDate": "2026-06-05",
+   "totalTracks": 12
+  },
+  {
+   "spotifyAlbumId": "2itfvUrApVCygurzgNzXJg",
+   "name": "Alone Together",
+   "artistName": "Show Me the Body",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273ef31b387691b197d992ddb4a",
+   "releaseDate": "2026-07-10",
+   "totalTracks": 13
+  },
+  {
+   "spotifyAlbumId": "3RaJblXD42BilwuS8CeiCr",
+   "name": "My Kinda Vibes",
+   "artistName": "318tae",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273ddffd57c25347cb2e01c113a",
+   "releaseDate": "2026-10-18",
+   "totalTracks": 6
+  },
+  {
+   "spotifyAlbumId": "3ZDW16DhDm3UNiPi4waLjG",
+   "name": "for Sakamoto (Live)",
+   "artistName": "Hung-Tao Lin",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273f08b6b823d63c17a98ea5165",
+   "releaseDate": "2026-01-17",
+   "totalTracks": 5
+  },
+  {
+   "spotifyAlbumId": "4jnBkfheZqprSwXV7qyrc0",
+   "name": "Prizefighter",
+   "artistName": "Mumford & Sons",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273192f60a400ee278d0fa10d8d",
+   "releaseDate": "2026-02-20",
+   "totalTracks": 14
+  },
+  {
+   "spotifyAlbumId": "502yxawmd5w20OkFMWQt6s",
+   "name": "Horizon",
+   "artistName": "John Luther Adams, Australian Chamber Orchestra",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273701419d43fe6b3432a0e521d",
+   "releaseDate": "2026-04-17",
+   "totalTracks": 2
+  },
+  {
+   "spotifyAlbumId": "5AfELtBFbN1hM75hgqc7FI",
+   "name": "Philadelphia's been good to me",
+   "artistName": "Kurt Vile",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b2736fc26b002a2cf7d25f90cd72",
+   "releaseDate": "2026-05-29",
+   "totalTracks": 12
+  },
+  {
+   "spotifyAlbumId": "5UkmiDSHUuzho7wsAKriDZ",
+   "name": "fabric presents Mount Kimbie (Mixed)",
+   "artistName": "Mount Kimbie",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273ce93eec4a8f1af940a362dd4",
+   "releaseDate": "2026-07-31",
+   "totalTracks": 48
+  },
+  {
+   "spotifyAlbumId": "5Xb2nhMDtEA306yFpZ44Cj",
+   "name": "Music For Two Films About Water",
+   "artistName": "Liz Harris",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b2734ca9e774a592c76e745d2cb7",
+   "releaseDate": "2026-11-27",
+   "totalTracks": 2
+  },
+  {
+   "spotifyAlbumId": "5pdbG0JjoUcPnMKKeJLmot",
+   "name": "Vinyl Moon, Vol. 126: Burst the Bubble",
+   "artistName": "Various Artists",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273168316a5f9080b666bde6d4d",
+   "releaseDate": "2026-02-11",
+   "totalTracks": 12
+  },
+  {
+   "spotifyAlbumId": "6xQzdxhFSXzY43USc4EmJJ",
+   "name": "THIEF",
+   "artistName": "corto.alto",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b2730b8d7f2fd47c61a0bba0af60",
+   "releaseDate": "2026-05-12",
+   "totalTracks": 4
+  },
+  {
+   "spotifyAlbumId": "7MLyEn1CPizpS8bjZ7zzrT",
+   "name": "Piss In The Wind",
+   "artistName": "Joji",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b27304316985c2c333c86874dad3",
+   "releaseDate": "2026-02-06",
+   "totalTracks": 21
+  },
+  {
+   "spotifyAlbumId": "7mtWIDE68bc08Mi15vgFG5",
+   "name": "Dos Criaturas",
+   "artistName": "Ramper",
+   "imageUrl": "https://i.scdn.co/image/ab67616d0000b273628339d03f591cf4b0ce75bf",
+   "releaseDate": "2026-11-06",
+   "totalTracks": 2
+  }
+ ]
+}
