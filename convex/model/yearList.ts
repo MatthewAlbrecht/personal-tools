@@ -159,18 +159,19 @@ export async function addToYearList(
 	if (entries.length >= MAX_LIST_ENTRIES) {
 		throw new ConvexError("The list is full");
 	}
+	// The row above wins; if it's gone (removed since), the row below; if both
+	// are gone, the end. Undo after several removes relies on this fallback.
 	let index = entries.length;
-	if (args.afterEntryId !== null) {
-		const afterIndex = entries.findIndex((e) => e._id === args.afterEntryId);
-		if (afterIndex === -1) {
-			throw new ConvexError("The selected row isn't on this list");
-		}
+	const afterIndex =
+		args.afterEntryId === null
+			? -1
+			: entries.findIndex((e) => e._id === args.afterEntryId);
+	const beforeIndex = args.beforeEntryId
+		? entries.findIndex((e) => e._id === args.beforeEntryId)
+		: -1;
+	if (afterIndex !== -1) {
 		index = afterIndex + 1;
-	} else if (args.beforeEntryId) {
-		const beforeIndex = entries.findIndex((e) => e._id === args.beforeEntryId);
-		if (beforeIndex === -1) {
-			throw new ConvexError("The row below isn't on this list");
-		}
+	} else if (beforeIndex !== -1) {
 		index = beforeIndex;
 	}
 

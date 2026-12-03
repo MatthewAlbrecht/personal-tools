@@ -384,6 +384,9 @@ function AddBox({
 		? highlighted
 		: (shown?.[0]?.poolId ?? "");
 	const isSuggesting = queryTerm.trim() === "";
+	// Results shown during the debounce or while loading belong to an older
+	// term: Enter must not add from them.
+	const isStale = results === undefined || term !== debouncedTerm;
 
 	return (
 		<Command
@@ -397,6 +400,9 @@ function AddBox({
 					e.preventDefault();
 					setTerm("");
 					inputRef.current?.blur();
+				} else if (e.key === "Enter" && isStale) {
+					// cmdk skips its own Enter handling when default is prevented.
+					e.preventDefault();
 				}
 			}}
 		>

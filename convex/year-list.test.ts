@@ -471,6 +471,23 @@ describe("remove", () => {
 			for (const entry of after.entries) ids[entry.name] = entry._id;
 		}
 	});
+
+	test("undo falls back to the row below when the row above was also removed", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B", "C", "D"]);
+		const removedC = await t.mutation(remove, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.C as Id<"albumYearListEntries">,
+		});
+		await t.mutation(remove, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.B as Id<"albumYearListEntries">,
+		});
+		await t.mutation(add, { userId: USER, year: 2026, ...removedC });
+		expect(await names(t)).toEqual(["A", "C", "D"]);
+	});
 });
 
 describe("upsertAlbumYearPoolRow", () => {
