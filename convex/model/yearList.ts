@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { insertPosition } from "../../src/lib/year-list-order";
+import { insertPosition, movePositions } from "../../src/lib/year-list-order";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -135,14 +135,16 @@ export async function searchYearPool(
 }
 
 /**
- * Puts a pool album on the list right after `afterEntryId`, or at the end when
- * it's null. Refuses an album already on the list.
+ * Puts a pool album on the list right after `afterEntryId`. When that's null it
+ * goes right before `beforeEntryId` if given (undoing a remove of the top
+ * row), else at the end. Refuses an album already on the list.
  */
 export async function addToYearList(
 	ctx: MutationCtx,
 	args: UserYear & {
 		poolId: Id<"albumYearPool">;
 		afterEntryId: Id<"albumYearListEntries"> | null;
+		beforeEntryId?: Id<"albumYearListEntries"> | null;
 	},
 ): Promise<Id<"albumYearListEntries">> {
 	const pool = await ctx.db.get(args.poolId);
@@ -164,6 +166,12 @@ export async function addToYearList(
 			throw new ConvexError("The selected row isn't on this list");
 		}
 		index = afterIndex + 1;
+	} else if (args.beforeEntryId) {
+		const beforeIndex = entries.findIndex((e) => e._id === args.beforeEntryId);
+		if (beforeIndex === -1) {
+			throw new ConvexError("The row below isn't on this list");
+		}
+		index = beforeIndex;
 	}
 
 	const { position, renumber } = insertPosition(
@@ -186,4 +194,88 @@ export async function addToYearList(
 		albumId: pool.albumId,
 		position,
 	});
+}
+
+/** Largest step one `move` call takes either way. */
+export const MAX_MOVE_STEP = 1000;
+
+async function ownEntry(
+	ctx: QueryCtx,
+	args: UserYear & { entryId: Id<"albumYearListEntries"> },
+): Promise<Doc<"albumYearListEntries">> {
+	const entry = await ctx.db.get(args.entryId);
+	if (!entry || entry.userId !== args.userId || entry.year !== args.year) {
+		throw new ConvexError("That row isn't on this list");
+	}
+	return entry;
+}
+
+/**
+ * Moves an entry `by` places (negative = up), clamped to the list's ends.
+ * Positions rotate among the rows passed (see `movePositions`).
+ */
+export async function moveOnYearList(
+	ctx: MutationCtx,
+	args: UserYear & { entryId: Id<"albumYearListEntries">; by: number },
+): Promise<void> {
+	if (
+		!Number.isInteger(args.by) ||
+		args.by === 0 ||
+		Math.abs(args.by) > MAX_MOVE_STEP
+	) {
+		throw new ConvexError(
+			`Move by a whole number of places, 1 to ${MAX_MOVE_STEP}`,
+		);
+	}
+	await ownEntry(ctx, args);
+	const entries = await readEntries(ctx, args);
+	const changes = movePositions(
+		entries.map((e) => ({ id: e._id, position: e.position })),
+		args.entryId,
+		args.by,
+	);
+	for (const change of changes) {
+		await ctx.db.patch(change.id, { position: change.position });
+	}
+}
+
+/**
+ * Takes an entry off the list. Returns what `addToYearList` needs to put it
+ * back in the same place: its pool row and the entries that were above and
+ * below it.
+ */
+export async function removeFromYearList(
+	ctx: MutationCtx,
+	args: UserYear & { entryId: Id<"albumYearListEntries"> },
+): Promise<{
+	poolId: Id<"albumYearPool">;
+	afterEntryId: Id<"albumYearListEntries"> | null;
+	beforeEntryId: Id<"albumYearListEntries"> | null;
+}> {
+	const entry = await ownEntry(ctx, args);
+	const above = await ctx.db
+		.query("albumYearListEntries")
+		.withIndex("by_user_year_position", (q) =>
+			q
+				.eq("userId", args.userId)
+				.eq("year", args.year)
+				.lt("position", entry.position),
+		)
+		.order("desc")
+		.first();
+	const below = await ctx.db
+		.query("albumYearListEntries")
+		.withIndex("by_user_year_position", (q) =>
+			q
+				.eq("userId", args.userId)
+				.eq("year", args.year)
+				.gt("position", entry.position),
+		)
+		.first();
+	await ctx.db.delete(entry._id);
+	return {
+		poolId: entry.poolId,
+		afterEntryId: above?._id ?? null,
+		beforeEntryId: below?._id ?? null,
+	};
 }

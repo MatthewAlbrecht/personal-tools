@@ -56,9 +56,31 @@ const add = makeFunctionReference<
 		year: number;
 		poolId: Id<"albumYearPool">;
 		afterEntryId: Id<"albumYearListEntries"> | null;
+		beforeEntryId?: Id<"albumYearListEntries"> | null;
 	},
 	Id<"albumYearListEntries">
 >("yearList:add");
+
+const move = makeFunctionReference<
+	"mutation",
+	{
+		userId: string;
+		year: number;
+		entryId: Id<"albumYearListEntries">;
+		by: number;
+	},
+	null
+>("yearList:move");
+
+const remove = makeFunctionReference<
+	"mutation",
+	{ userId: string; year: number; entryId: Id<"albumYearListEntries"> },
+	{
+		poolId: Id<"albumYearPool">;
+		afterEntryId: Id<"albumYearListEntries"> | null;
+		beforeEntryId: Id<"albumYearListEntries"> | null;
+	}
+>("yearList:remove");
 
 type T = ReturnType<typeof convexTest>;
 
@@ -313,6 +335,141 @@ describe("add and list", () => {
 				afterEntryId: null,
 			}),
 		).rejects.toThrow();
+	});
+});
+
+async function listOf(
+	t: T,
+	names: string[],
+): Promise<Record<string, Id<"albumYearListEntries">>> {
+	const ids: Record<string, Id<"albumYearListEntries">> = {};
+	for (const name of names) {
+		await heard(t, {
+			name,
+			artistName: "Artist",
+			releaseDate: "2026-01-01",
+			lastListenedAt: 1,
+		});
+	}
+	await backfillAll(t);
+	for (const name of names) {
+		ids[name] = await t.mutation(add, {
+			userId: USER,
+			year: 2026,
+			poolId: await poolIdByName(t, name),
+			afterEntryId: null,
+		});
+	}
+	return ids;
+}
+
+async function names(t: T): Promise<string[]> {
+	const result = await t.query(list, { userId: USER, year: 2026 });
+	return result.entries.map((e) => e.name);
+}
+
+const LETTERS = "ABCDEFGHIJKL".split("");
+
+describe("move", () => {
+	test("moves a row up and down one place", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B", "C"]);
+		await t.mutation(move, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.C as Id<"albumYearListEntries">,
+			by: -1,
+		});
+		expect(await names(t)).toEqual(["A", "C", "B"]);
+		await t.mutation(move, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.A as Id<"albumYearListEntries">,
+			by: 1,
+		});
+		expect(await names(t)).toEqual(["C", "A", "B"]);
+	});
+
+	test("moves ten places and clamps at both ends", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, LETTERS);
+		await t.mutation(move, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.A as Id<"albumYearListEntries">,
+			by: 10,
+		});
+		expect(await names(t)).toEqual("BCDEFGHIJKAL".split(""));
+		await t.mutation(move, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.A as Id<"albumYearListEntries">,
+			by: 10,
+		});
+		expect(await names(t)).toEqual("BCDEFGHIJKLA".split(""));
+		await t.mutation(move, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.F as Id<"albumYearListEntries">,
+			by: -10,
+		});
+		expect(await names(t)).toEqual("FBCDEGHIJKLA".split(""));
+	});
+
+	test("refuses a zero, fractional or huge step", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B"]);
+		const entryId = ids.A as Id<"albumYearListEntries">;
+		for (const by of [0, 1.5, 5000]) {
+			await expect(
+				t.mutation(move, { userId: USER, year: 2026, entryId, by }),
+			).rejects.toThrow();
+		}
+	});
+
+	test("refuses another user's entry", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B"]);
+		await expect(
+			t.mutation(move, {
+				userId: "someone-else",
+				year: 2026,
+				entryId: ids.B as Id<"albumYearListEntries">,
+				by: -1,
+			}),
+		).rejects.toThrow();
+	});
+});
+
+describe("remove", () => {
+	test("removes a row and says what was above it", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B", "C"]);
+		const removed = await t.mutation(remove, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.B as Id<"albumYearListEntries">,
+		});
+		expect(await names(t)).toEqual(["A", "C"]);
+		expect(removed.afterEntryId).toBe(ids.A);
+		expect(removed.beforeEntryId).toBe(ids.C);
+		expect(removed.poolId).toBe(await poolIdByName(t, "B"));
+	});
+
+	test("re-adding after the returned entry restores the old place", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B", "C"]);
+		for (const name of ["A", "B", "C"]) {
+			const removed = await t.mutation(remove, {
+				userId: USER,
+				year: 2026,
+				entryId: ids[name] as Id<"albumYearListEntries">,
+			});
+			await t.mutation(add, { userId: USER, year: 2026, ...removed });
+			expect(await names(t)).toEqual(["A", "B", "C"]);
+			const after = await t.query(list, { userId: USER, year: 2026 });
+			for (const entry of after.entries) ids[entry.name] = entry._id;
+		}
 	});
 });
 

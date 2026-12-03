@@ -1,7 +1,13 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireAuth } from "./auth";
-import { addToYearList, listYear, searchYearPool } from "./model/yearList";
+import {
+	addToYearList,
+	listYear,
+	moveOnYearList,
+	removeFromYearList,
+	searchYearPool,
+} from "./model/yearList";
 
 const poolHit = v.object({
 	poolId: v.id("albumYearPool"),
@@ -46,10 +52,44 @@ export const add = mutation({
 		year: v.number(),
 		poolId: v.id("albumYearPool"),
 		afterEntryId: v.union(v.id("albumYearListEntries"), v.null()),
+		// Used only when afterEntryId is null: insert right before this row.
+		beforeEntryId: v.optional(v.union(v.id("albumYearListEntries"), v.null())),
 	},
 	returns: v.id("albumYearListEntries"),
 	handler: async (ctx, args) => {
 		requireAuth(ctx);
 		return await addToYearList(ctx, args);
+	},
+});
+
+export const move = mutation({
+	args: {
+		userId: v.string(),
+		year: v.number(),
+		entryId: v.id("albumYearListEntries"),
+		by: v.number(),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		requireAuth(ctx);
+		await moveOnYearList(ctx, args);
+		return null;
+	},
+});
+
+export const remove = mutation({
+	args: {
+		userId: v.string(),
+		year: v.number(),
+		entryId: v.id("albumYearListEntries"),
+	},
+	returns: v.object({
+		poolId: v.id("albumYearPool"),
+		afterEntryId: v.union(v.id("albumYearListEntries"), v.null()),
+		beforeEntryId: v.union(v.id("albumYearListEntries"), v.null()),
+	}),
+	handler: async (ctx, args) => {
+		requireAuth(ctx);
+		return await removeFromYearList(ctx, args);
 	},
 });
