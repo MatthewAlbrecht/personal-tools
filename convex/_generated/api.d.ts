@@ -105,6 +105,7 @@ import type * as migrations_backfillUserTracks from "../migrations/backfillUserT
 import type * as migrations_importMusicFunnelFromProd from "../migrations/importMusicFunnelFromProd.js";
 import type * as migrations_initializeRatingHistory from "../migrations/initializeRatingHistory.js";
 import type * as migrations_migrateRatingsToThreeTier from "../migrations/migrateRatingsToThreeTier.js";
+import type * as migrations_seedAlbumYearPool from "../migrations/seedAlbumYearPool.js";
 import type * as model_albumYearPool from "../model/albumYearPool.js";
 import type * as model_henry_checks from "../model/henry/checks.js";
 import type * as model_henry_ledger from "../model/henry/ledger.js";
@@ -268,6 +269,7 @@ declare const fullApi: ApiFromModules<{
   "migrations/importMusicFunnelFromProd": typeof migrations_importMusicFunnelFromProd;
   "migrations/initializeRatingHistory": typeof migrations_initializeRatingHistory;
   "migrations/migrateRatingsToThreeTier": typeof migrations_migrateRatingsToThreeTier;
+  "migrations/seedAlbumYearPool": typeof migrations_seedAlbumYearPool;
   "model/albumYearPool": typeof model_albumYearPool;
   "model/henry/checks": typeof model_henry_checks;
   "model/henry/ledger": typeof model_henry_ledger;

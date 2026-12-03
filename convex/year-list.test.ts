@@ -529,3 +529,213 @@ describe("upsertAlbumYearPoolRow", () => {
 		expect(row?.source).toBe("listen");
 	});
 });
+
+const recordAlbumListen = makeFunctionReference<
+	"mutation",
+	{
+		userId: string;
+		albumId: Id<"spotifyAlbums">;
+		trackIds: string[];
+		earliestPlayedAt: number;
+		latestPlayedAt: number;
+		source: string;
+	},
+	{ recorded: boolean; reason?: string }
+>("spotify:recordAlbumListen");
+
+describe("new listens join the pool", () => {
+	test("a recorded listen of a 2026 album shows up in the pool", async () => {
+		const t = convexTest(schema, modules);
+		const albumId = await t.run(async (ctx) =>
+			ctx.db.insert("spotifyAlbums", {
+				spotifyAlbumId: "sp-fresh",
+				name: "Fresh Out",
+				artistName: "New Band",
+				releaseDate: "2026-11-20",
+				totalTracks: 9,
+				createdAt: 0,
+				updatedAt: 0,
+			}),
+		);
+
+		await t.mutation(recordAlbumListen, {
+			userId: USER,
+			albumId,
+			trackIds: [],
+			earliestPlayedAt: 1_000,
+			latestPlayedAt: 2_000,
+			source: "sync",
+		});
+
+		const hits = await t.query(searchPool, {
+			userId: USER,
+			year: 2026,
+			term: "fresh",
+		});
+		expect(hits.map((h) => h.name)).toEqual(["Fresh Out"]);
+	});
+
+	test("an album with no release date never joins a pool", async () => {
+		const t = convexTest(schema, modules);
+		const albumId = await t.run(async (ctx) =>
+			ctx.db.insert("spotifyAlbums", {
+				spotifyAlbumId: "sp-undated",
+				name: "Undated",
+				artistName: "Nobody Knows",
+				totalTracks: 9,
+				createdAt: 0,
+				updatedAt: 0,
+			}),
+		);
+
+		await t.mutation(recordAlbumListen, {
+			userId: USER,
+			albumId,
+			trackIds: [],
+			earliestPlayedAt: 1_000,
+			latestPlayedAt: 2_000,
+			source: "sync",
+		});
+
+		const poolRows = await t.run(async (ctx) =>
+			ctx.db
+				.query("albumYearPool")
+				.withIndex("by_user_year_album", (q) => q.eq("userId", USER))
+				.take(10),
+		);
+		expect(poolRows).toEqual([]);
+	});
+});
+
+type SeedAlbum = {
+	spotifyAlbumId: string;
+	name: string;
+	artistName: string;
+	imageUrl?: string;
+	releaseDate?: string;
+	totalTracks: number;
+};
+
+const seedRun = makeFunctionReference<
+	"mutation",
+	{ userId: string; albums: SeedAlbum[] },
+	{ created: number; existing: number; pooled: number }
+>("migrations/seedAlbumYearPool:run");
+
+describe("seed M&F-only albums", () => {
+	const missing: SeedAlbum = {
+		spotifyAlbumId: "sp-maf-only",
+		name: "Heard In M&F",
+		artistName: "Friends Band",
+		imageUrl: "https://i.scdn.co/image/x",
+		releaseDate: "2026-06-05",
+		totalTracks: 11,
+	};
+	const known: SeedAlbum = {
+		spotifyAlbumId: "sp-known",
+		name: "Seed Name Differs",
+		artistName: "Known Artist",
+		releaseDate: "2026-04-01",
+		totalTracks: 3,
+	};
+
+	async function insertKnown(t: ReturnType<typeof convexTest>) {
+		return await t.run(async (ctx) =>
+			ctx.db.insert("spotifyAlbums", {
+				spotifyAlbumId: "sp-known",
+				name: "Already Here",
+				artistName: "Known Artist",
+				releaseDate: "2026-04-01",
+				totalTracks: 10,
+				genres: ["shoegaze"],
+				createdAt: 0,
+				updatedAt: 0,
+			}),
+		);
+	}
+
+	test("creates a missing album, reuses an existing one, pools both", async () => {
+		const t = convexTest(schema, modules);
+		const knownId = await insertKnown(t);
+
+		const result = await t.mutation(seedRun, {
+			userId: USER,
+			albums: [missing, known],
+		});
+		expect(result).toEqual({ created: 1, existing: 1, pooled: 2 });
+
+		const hits = await t.query(searchPool, {
+			userId: USER,
+			year: 2026,
+			term: "",
+		});
+		expect(hits.map((h) => h.name).sort()).toEqual([
+			"Already Here",
+			"Heard In M&F",
+		]);
+
+		const knownAlbum = await t.run(async (ctx) => ctx.db.get(knownId));
+		expect(knownAlbum?.genres).toEqual(["shoegaze"]);
+		expect(knownAlbum?.totalTracks).toBe(10);
+	});
+
+	test("ranks below every real listen in the suggestions", async () => {
+		const t = convexTest(schema, modules);
+		const listenedId = await t.run(async (ctx) =>
+			ctx.db.insert("spotifyAlbums", {
+				spotifyAlbumId: "sp-listened",
+				name: "Listened Long Ago",
+				artistName: "Old Band",
+				releaseDate: "2026-01-10",
+				totalTracks: 9,
+				createdAt: 0,
+				updatedAt: 0,
+			}),
+		);
+		await t.mutation(recordAlbumListen, {
+			userId: USER,
+			albumId: listenedId,
+			trackIds: [],
+			earliestPlayedAt: 1,
+			latestPlayedAt: 2,
+			source: "sync",
+		});
+		await t.mutation(seedRun, { userId: USER, albums: [missing] });
+
+		const hits = await t.query(searchPool, {
+			userId: USER,
+			year: 2026,
+			term: "",
+		});
+		expect(hits.map((h) => h.name)).toEqual([
+			"Listened Long Ago",
+			"Heard In M&F",
+		]);
+	});
+
+	test("running twice changes nothing", async () => {
+		const t = convexTest(schema, modules);
+		await insertKnown(t);
+		await t.mutation(seedRun, { userId: USER, albums: [missing, known] });
+		const snapshot = async () =>
+			await t.run(async (ctx) => ({
+				albums: (await ctx.db.query("spotifyAlbums").take(50)).map(
+					({ _id, name, genres, updatedAt }) => ({
+						_id,
+						name,
+						genres,
+						updatedAt,
+					}),
+				),
+				pool: await ctx.db.query("albumYearPool").take(50),
+			}));
+		const before = await snapshot();
+
+		const again = await t.mutation(seedRun, {
+			userId: USER,
+			albums: [missing, known],
+		});
+		expect(again).toEqual({ created: 0, existing: 2, pooled: 2 });
+		expect(await snapshot()).toEqual(before);
+	});
+});

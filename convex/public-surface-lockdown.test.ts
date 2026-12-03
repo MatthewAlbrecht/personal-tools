@@ -43,6 +43,7 @@ const oneOffFunctions: Array<[string, string]> = [
 	["./migrations/backfillCategorizedAt.ts", "run"],
 	["./migrations/backfillListenFilterFields.ts", "runBatch"],
 	["./migrations/backfillAlbumYearPool.ts", "runBatch"],
+	["./migrations/seedAlbumYearPool.ts", "run"],
 	["./migrations/backfillSpotifyAlbumId.ts", "run"],
 	["./migrations/backfillSpotifyAlbumsSource.ts", "run"],
 	["./migrations/backfillSpotifyAlbumsSource.ts", "runBatch"],
