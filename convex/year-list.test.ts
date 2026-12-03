@@ -488,6 +488,24 @@ describe("remove", () => {
 		await t.mutation(add, { userId: USER, year: 2026, ...removedC });
 		expect(await names(t)).toEqual(["A", "C", "D"]);
 	});
+
+	test("an ordinary add after a row that's gone is refused", async () => {
+		const t = convexTest(schema, modules);
+		const ids = await listOf(t, ["A", "B"]);
+		const removed = await t.mutation(remove, {
+			userId: USER,
+			year: 2026,
+			entryId: ids.B as Id<"albumYearListEntries">,
+		});
+		await expect(
+			t.mutation(add, {
+				userId: USER,
+				year: 2026,
+				poolId: removed.poolId,
+				afterEntryId: ids.B as Id<"albumYearListEntries">,
+			}),
+		).rejects.toThrow("isn't on this list");
+	});
 });
 
 describe("upsertAlbumYearPoolRow", () => {

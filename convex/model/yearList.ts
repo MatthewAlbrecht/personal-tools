@@ -171,6 +171,9 @@ export async function addToYearList(
 		: -1;
 	if (afterIndex !== -1) {
 		index = afterIndex + 1;
+	} else if (args.afterEntryId !== null && !args.beforeEntryId) {
+		// An ordinary add (no row below given) never falls back silently.
+		throw new ConvexError("The selected row isn't on this list");
 	} else if (beforeIndex !== -1) {
 		index = beforeIndex;
 	}
