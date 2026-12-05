@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { SyncAlbumsButton } from "~/components/sync-albums-button";
 import { Button } from "~/components/ui/button";
 import {
 	Command,
@@ -20,6 +21,7 @@ import { cn } from "~/lib/utils";
 import { insertPosition, movePositions } from "~/lib/year-list-order";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import { useAlbums } from "../_context/albums-context";
 
 type EntryId = Id<"albumYearListEntries">;
 type PoolHit = {
@@ -38,6 +40,8 @@ export function YearListView({
 }) {
 	const data = useQuery(api.yearList.list, { userId, year });
 	const pool = useQuery(api.yearList.pool, { userId, year });
+	// A sync brings in new listens, and new listens join the pool.
+	const { isConnected, isSyncing, syncHistory, lastSyncRun } = useAlbums();
 	const [selectedId, setSelectedId] = useState<EntryId | null>(null);
 	const selectedRowRef = useRef<HTMLButtonElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -277,9 +281,18 @@ export function YearListView({
 		// Both panes scroll on their own below the header on wide screens.
 		<div className="flex w-full flex-col [--year-list-top:6.25rem] lg:h-[calc(100dvh-var(--year-list-top))]">
 			<header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 pb-4">
-				<h1 className="shrink-0 font-[family-name:var(--font-display)] font-medium text-2xl tracking-tight">
-					{year} list
-				</h1>
+				<div className="flex shrink-0 items-baseline gap-4">
+					<h1 className="font-[family-name:var(--font-display)] font-medium text-2xl tracking-tight">
+						{year} list
+					</h1>
+					{isConnected ? (
+						<SyncAlbumsButton
+							isSyncing={isSyncing}
+							onSync={() => void syncHistory()}
+							lastSyncedAt={lastSyncRun?.completedAt}
+						/>
+					) : null}
+				</div>
 				<ShortcutHints />
 			</header>
 
