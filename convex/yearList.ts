@@ -4,9 +4,9 @@ import { requireAuth } from "./auth";
 import {
 	addToYearList,
 	listYear,
+	listYearPool,
 	moveOnYearList,
 	removeFromYearList,
-	searchYearPool,
 } from "./model/yearList";
 
 const poolHit = v.object({
@@ -37,12 +37,12 @@ export const list = query({
 	},
 });
 
-export const searchPool = query({
-	args: { userId: v.string(), year: v.number(), term: v.string() },
+export const pool = query({
+	args: { userId: v.string(), year: v.number() },
 	returns: v.array(poolHit),
 	handler: async (ctx, args) => {
 		requireAuth(ctx);
-		return await searchYearPool(ctx, args);
+		return await listYearPool(ctx, args);
 	},
 });
 

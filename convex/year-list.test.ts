@@ -25,11 +25,20 @@ type PoolHit = {
 	artistName: string;
 };
 
-const searchPool = makeFunctionReference<
+const pool = makeFunctionReference<
 	"query",
-	{ userId: string; year: number; term: string },
+	{ userId: string; year: number },
 	PoolHit[]
->("yearList:searchPool");
+>("yearList:pool");
+
+/** Matt's 2026 pool, most recently heard first, narrowed to a name or artist. */
+async function poolHits(t: T, term = ""): Promise<PoolHit[]> {
+	const hits = await t.query(pool, { userId: USER, year: 2026 });
+	const needle = term.trim().toLowerCase();
+	return hits.filter((h) =>
+		`${h.name} ${h.artistName}`.toLowerCase().includes(needle),
+	);
+}
 
 type ListResult = {
 	entries: Array<{
@@ -156,11 +165,7 @@ async function seedPool(t: T): Promise<void> {
 }
 
 async function poolIdByName(t: T, name: string): Promise<Id<"albumYearPool">> {
-	const hits = await t.query(searchPool, {
-		userId: USER,
-		year: 2026,
-		term: name,
-	});
+	const hits = await poolHits(t, name);
 	const hit = hits.find((h) => h.name === name);
 	if (!hit) throw new Error(`No pool row named ${name}`);
 	return hit.poolId;
@@ -185,30 +190,15 @@ describe("backfill", () => {
 	});
 });
 
-describe("searchPool", () => {
-	test("an empty term suggests the most recently heard albums", async () => {
+describe("pool", () => {
+	test("lists the year's pool, most recently heard first", async () => {
 		const t = convexTest(schema, modules);
 		await seedPool(t);
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "  ",
-		});
+		const hits = await poolHits(t);
 		expect(hits.map((h) => h.name)).toEqual(["Glow", "Harbour", "Bloom"]);
 	});
 
-	test("a term matches album or artist within the year", async () => {
-		const t = convexTest(schema, modules);
-		await seedPool(t);
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "bloom",
-		});
-		expect(hits.map((h) => h.name).sort()).toEqual(["Bloom", "Harbour"]);
-	});
-
-	test("leaves out albums already on the list", async () => {
+	test("keeps albums already on the list (the page hides them)", async () => {
 		const t = convexTest(schema, modules);
 		await seedPool(t);
 		const bloom = await poolIdByName(t, "Bloom");
@@ -218,19 +208,8 @@ describe("searchPool", () => {
 			poolId: bloom,
 			afterEntryId: null,
 		});
-
-		const searched = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "bloom",
-		});
-		expect(searched.map((h) => h.name)).toEqual(["Harbour"]);
-		const suggested = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "",
-		});
-		expect(suggested.map((h) => h.name)).toEqual(["Glow", "Harbour"]);
+		const hits = await poolHits(t);
+		expect(hits.map((h) => h.name)).toEqual(["Glow", "Harbour", "Bloom"]);
 	});
 
 	test("never shows another user's pool", async () => {
@@ -243,12 +222,7 @@ describe("searchPool", () => {
 			userId: "someone-else",
 		});
 		await backfillAll(t);
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "theirs",
-		});
-		expect(hits).toEqual([]);
+		expect(await poolHits(t)).toEqual([]);
 	});
 });
 
@@ -547,11 +521,7 @@ describe("upsertAlbumYearPoolRow", () => {
 			});
 		});
 
-		const suggested = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "",
-		});
+		const suggested = await poolHits(t, "");
 		expect(suggested.map((h) => h.name)).toEqual([
 			"Seeded",
 			"Glow",
@@ -602,11 +572,7 @@ describe("new listens join the pool", () => {
 			source: "sync",
 		});
 
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "fresh",
-		});
+		const hits = await poolHits(t, "fresh");
 		expect(hits.map((h) => h.name)).toEqual(["Fresh Out"]);
 	});
 
@@ -699,11 +665,7 @@ describe("seed M&F-only albums", () => {
 		});
 		expect(result).toEqual({ created: 1, existing: 1, pooled: 2 });
 
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "",
-		});
+		const hits = await poolHits(t, "");
 		expect(hits.map((h) => h.name).sort()).toEqual([
 			"Already Here",
 			"Heard In M&F",
@@ -737,11 +699,7 @@ describe("seed M&F-only albums", () => {
 		});
 		await t.mutation(seedRun, { userId: USER, albums: [missing] });
 
-		const hits = await t.query(searchPool, {
-			userId: USER,
-			year: 2026,
-			term: "",
-		});
+		const hits = await poolHits(t, "");
 		expect(hits.map((h) => h.name)).toEqual([
 			"Listened Long Ago",
 			"Heard In M&F",
