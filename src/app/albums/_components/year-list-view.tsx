@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery } from "convex/react";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "~/components/ui/button";
 import {
@@ -15,8 +15,7 @@ import {
 } from "~/components/ui/command";
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import { Skeleton } from "~/components/ui/skeleton";
-import { useDebouncedState } from "~/lib/hooks/use-debounced-state";
-import { useHeldWhileLoading } from "~/lib/hooks/use-held-while-loading";
+import { fuzzyFilter } from "~/lib/fuzzy-filter";
 import { cn } from "~/lib/utils";
 import { insertPosition, movePositions } from "~/lib/year-list-order";
 import { api } from "../../../../convex/_generated/api";
@@ -38,6 +37,7 @@ export function YearListView({
 	year: number;
 }) {
 	const data = useQuery(api.yearList.list, { userId, year });
+	const pool = useQuery(api.yearList.pool, { userId, year });
 	const [selectedId, setSelectedId] = useState<EntryId | null>(null);
 	const selectedRowRef = useRef<HTMLButtonElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +47,8 @@ export function YearListView({
 
 	const entries = data?.entries ?? [];
 	const selectedIndex = entries.findIndex((e) => e._id === selectedId);
+	const listedAlbumIds = new Set(entries.map((e) => e.albumId));
+	const unlisted = pool?.filter((hit) => !listedAlbumIds.has(hit.albumId));
 
 	const add = useMutation(api.yearList.add).withOptimisticUpdate(
 		(store, args) => {
@@ -272,121 +274,135 @@ export function YearListView({
 	}, [selectedIndex]);
 
 	return (
-		<div className="mx-auto w-full max-w-2xl">
+		// Both panes scroll on their own below the header on wide screens.
+		<div className="flex w-full flex-col [--year-list-top:6.25rem] lg:h-[calc(100dvh-var(--year-list-top))]">
 			<header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 pb-4">
-				<div className="flex shrink-0 items-baseline gap-3 whitespace-nowrap">
-					<h1 className="font-[family-name:var(--font-display)] font-medium text-2xl tracking-tight">
-						{year} list
-					</h1>
-					{data ? (
-						<span className="text-muted-foreground text-xs tabular-nums">
-							{data.entries.length} ranked · {data.poolCount} in pool
-						</span>
-					) : null}
-				</div>
+				<h1 className="shrink-0 font-[family-name:var(--font-display)] font-medium text-2xl tracking-tight">
+					{year} list
+				</h1>
 				<ShortcutHints />
 			</header>
 
-			<AddBox
-				userId={userId}
-				year={year}
-				inputRef={inputRef}
-				listedAlbumIds={new Set(entries.map((e) => e.albumId))}
-				onAdd={handleAdd}
-			/>
+			<div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-2">
+				<section aria-label="Not on the list" className="flex min-h-0 flex-col">
+					<PaneHeading title="Not on the list" count={unlisted?.length} />
+					<AddPane
+						year={year}
+						unlisted={unlisted}
+						inputRef={inputRef}
+						onAdd={handleAdd}
+					/>
+				</section>
 
-			<div className="mt-4">
-				{data === undefined ? (
-					<YearListViewSkeleton />
-				) : entries.length === 0 ? (
-					<p className="py-10 text-center text-muted-foreground text-sm">
-						Search above to add your first {year} album.
-					</p>
-				) : (
-					<ol aria-label={`${year} list`} className="flex flex-col">
-						{entries.map((entry, index) => {
-							const isSelected = entry._id === selectedId;
-							return (
-								<li key={entry._id} className="group relative">
-									<Button
-										ref={isSelected ? selectedRowRef : undefined}
-										variant="ghost"
-										tabIndex={-1}
-										aria-pressed={isSelected}
-										onClick={() => setSelectedId(entry._id)}
-										className={cn(
-											"h-auto w-full scroll-my-24 justify-start gap-3 py-1.5 pr-10 pl-2 font-normal",
-											isSelected &&
-												"bg-accent ring-1 ring-ring/40 hover:bg-accent",
-										)}
-									>
-										<span className="w-8 shrink-0 text-right text-muted-foreground tabular-nums">
-											{index + 1}
-										</span>
-										<span className="min-w-0 truncate font-medium">
-											{entry.name}
-										</span>
-										<span className="min-w-0 shrink truncate text-muted-foreground">
-											{entry.artistName}
-										</span>
-									</Button>
-									<Button
-										variant="ghost"
-										size="icon"
-										aria-label={`Remove ${entry.name}`}
-										onClick={() => void handleRemove(entry)}
-										className={cn(
-											"-translate-y-1/2 absolute top-1/2 right-1 size-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100",
-											isSelected && "opacity-100",
-										)}
-									>
-										<X />
-									</Button>
-								</li>
-							);
-						})}
-					</ol>
-				)}
+				<section aria-label="Ranked" className="flex min-h-0 flex-col">
+					<PaneHeading title="Ranked" count={data?.entries.length} />
+					<div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-card p-1 shadow-xs">
+						{data === undefined ? (
+							<YearListViewSkeleton />
+						) : entries.length === 0 ? (
+							<p className="py-10 text-center text-muted-foreground text-sm">
+								Pick an album to start your {year} list.
+							</p>
+						) : (
+							<ol aria-label={`${year} list`} className="flex flex-col">
+								{entries.map((entry, index) => {
+									const isSelected = entry._id === selectedId;
+									return (
+										<li key={entry._id} className="group relative">
+											<Button
+												ref={isSelected ? selectedRowRef : undefined}
+												variant="ghost"
+												tabIndex={-1}
+												aria-pressed={isSelected}
+												onClick={() => setSelectedId(entry._id)}
+												className={cn(
+													"h-auto w-full scroll-my-2 justify-start gap-3 py-1.5 pr-10 pl-2 font-normal",
+													isSelected &&
+														"bg-accent ring-1 ring-ring/40 hover:bg-accent",
+												)}
+											>
+												<span className="w-8 shrink-0 text-right text-muted-foreground tabular-nums">
+													{index + 1}
+												</span>
+												<span className="min-w-0 truncate font-medium">
+													{entry.name}
+												</span>
+												<span className="min-w-0 shrink truncate text-muted-foreground">
+													{entry.artistName}
+												</span>
+											</Button>
+											<Button
+												variant="ghost"
+												size="icon"
+												aria-label={`Remove ${entry.name}`}
+												onClick={() => void handleRemove(entry)}
+												className={cn(
+													"-translate-y-1/2 absolute top-1/2 right-1 size-7 text-muted-foreground opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100",
+													isSelected && "opacity-100",
+												)}
+											>
+												<X />
+											</Button>
+										</li>
+									);
+								})}
+							</ol>
+						)}
+					</div>
+				</section>
 			</div>
 		</div>
 	);
 }
 
-function AddBox({
-	userId,
+function PaneHeading({ title, count }: { title: string; count?: number }) {
+	return (
+		<h2 className="flex items-baseline gap-2 pb-2 font-medium text-sm">
+			{title}
+			{count !== undefined ? (
+				<span className="text-muted-foreground text-xs tabular-nums">
+					{count}
+				</span>
+			) : null}
+		</h2>
+	);
+}
+
+function AddPane({
 	year,
+	unlisted,
 	inputRef,
-	listedAlbumIds,
 	onAdd,
 }: {
-	userId: string;
 	year: number;
+	unlisted: PoolHit[] | undefined;
 	inputRef: React.RefObject<HTMLInputElement | null>;
-	listedAlbumIds: Set<string>;
 	onAdd: (hit: PoolHit) => Promise<void>;
 }) {
-	const [term, debouncedTerm, setTerm] = useDebouncedState("", 120);
-	const [isOpen, setIsOpen] = useState(false);
-	// An empty box asks for suggestions right away; typing waits for the pause.
-	const queryTerm = term.trim() === "" ? "" : debouncedTerm;
-	const results = useQuery(
-		api.yearList.searchPool,
-		isOpen ? { userId, year, term: queryTerm } : "skip",
-	);
-	// Held results can be a moment old: never offer an album already listed.
-	const shown = useHeldWhileLoading(results, `${userId}:${year}`)?.filter(
-		(hit) => !listedAlbumIds.has(hit.albumId),
-	);
-	// cmdk drops its highlight when the highlighted result goes away; fall back
-	// to the first result so Enter always adds something visible.
+	const [term, setTerm] = useState("");
+	const filterTerm = useDeferredValue(term);
+	const shown = unlisted
+		? fuzzyFilter(unlisted, filterTerm, (hit) => [hit.name, hit.artistName])
+		: undefined;
+	// cmdk drops its highlight when the highlighted album leaves the list; fall
+	// back to the first one so Enter always adds something visible.
 	const [highlighted, setHighlighted] = useState("");
 	const highlightedValue = shown?.some((hit) => hit.poolId === highlighted)
 		? highlighted
 		: (shown?.[0]?.poolId ?? "");
-	const isSuggesting = queryTerm.trim() === "";
-	// Results shown during the debounce or while loading belong to an older
-	// term: Enter must not add from them.
-	const isStale = results === undefined || term !== debouncedTerm;
+
+	function pick(hit: PoolHit): void {
+		if (term !== "") {
+			setTerm("");
+			setHighlighted("");
+		} else {
+			// Unfiltered: stay where you were, on the album that slides up.
+			const index = shown?.findIndex((h) => h.poolId === hit.poolId) ?? -1;
+			const next = shown?.[index + 1] ?? shown?.[index - 1];
+			setHighlighted(next?.poolId ?? "");
+		}
+		void onAdd(hit);
+	}
 
 	return (
 		<Command
@@ -394,14 +410,15 @@ function AddBox({
 			value={highlightedValue}
 			onValueChange={setHighlighted}
 			loop
-			className="rounded-lg border bg-card shadow-xs"
+			className="min-h-0 flex-1 rounded-lg border bg-card shadow-xs"
 			onKeyDown={(e) => {
 				if (e.key === "Escape") {
 					e.preventDefault();
-					setTerm("");
-					inputRef.current?.blur();
-				} else if (e.key === "Enter" && isStale) {
-					// cmdk skips its own Enter handling when default is prevented.
+					if (term !== "") setTerm("");
+					else inputRef.current?.blur();
+				} else if (e.key === "Enter" && term !== filterTerm) {
+					// The list still shows an older filter. cmdk skips its own Enter
+					// handling when default is prevented.
 					e.preventDefault();
 				}
 			}}
@@ -413,42 +430,43 @@ function AddBox({
 					setTerm(next);
 					setHighlighted("");
 				}}
-				onFocus={() => setIsOpen(true)}
-				onBlur={() => setIsOpen(false)}
-				placeholder={`Add a ${year} album…`}
-				aria-label={`Search the ${year} pool`}
+				placeholder={`Filter ${year} albums…`}
+				aria-label={`Filter the ${year} albums not on the list`}
 			/>
-			{isOpen && shown ? (
-				<CommandList>
-					<CommandEmpty>
-						{isSuggesting
-							? `Every ${year} album you've heard is on the list.`
-							: `No ${year} album in the pool matches.`}
-					</CommandEmpty>
-					{shown.length > 0 ? (
-						<CommandGroup heading={isSuggesting ? "Heard lately" : "Matches"}>
-							{shown.map((hit) => (
-								<CommandItem
-									key={hit.poolId}
-									value={hit.poolId}
-									// Keep focus in the box when a result is clicked.
-									onMouseDown={(e) => e.preventDefault()}
-									onSelect={() => {
-										setTerm("");
-										void onAdd(hit);
-									}}
-									className="items-baseline gap-3"
-								>
-									<span className="min-w-0 truncate">{hit.name}</span>
-									<span className="min-w-0 shrink truncate text-muted-foreground">
-										{hit.artistName}
-									</span>
-								</CommandItem>
-							))}
-						</CommandGroup>
-					) : null}
-				</CommandList>
-			) : null}
+			<CommandList className="max-h-none flex-1">
+				{shown === undefined ? (
+					<div className="p-1">
+						<YearListViewSkeleton />
+					</div>
+				) : (
+					<>
+						<CommandEmpty>
+							{term.trim() === ""
+								? `Every ${year} album you've heard is on the list.`
+								: `No ${year} album matches.`}
+						</CommandEmpty>
+						{shown.length > 0 ? (
+							<CommandGroup>
+								{shown.map((hit) => (
+									<CommandItem
+										key={hit.poolId}
+										value={hit.poolId}
+										// Keep focus where it is when an album is clicked.
+										onMouseDown={(e) => e.preventDefault()}
+										onSelect={() => pick(hit)}
+										className="items-baseline gap-3"
+									>
+										<span className="min-w-0 truncate">{hit.name}</span>
+										<span className="min-w-0 shrink truncate text-muted-foreground">
+											{hit.artistName}
+										</span>
+									</CommandItem>
+								))}
+							</CommandGroup>
+						) : null}
+					</>
+				)}
+			</CommandList>
 		</Command>
 	);
 }
@@ -457,6 +475,9 @@ function ShortcutHints() {
 	return (
 		<div className="hidden items-center gap-2 text-muted-foreground text-xs sm:flex">
 			<Kbd>/</Kbd>
+			<span>Filter</span>
+			<span>•</span>
+			<Kbd>↵</Kbd>
 			<span>Add</span>
 			<span>•</span>
 			<KbdGroup>

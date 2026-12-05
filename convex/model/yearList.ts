@@ -6,11 +6,6 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 /** Upper bound on a year list's length (and on any read of it). */
 export const MAX_LIST_ENTRIES = 2000;
 const MAX_POOL_COUNT = 5000;
-const SEARCH_LIMIT = 12;
-const SEARCH_SCAN = 40;
-const SUGGESTION_LIMIT = 8;
-/** Suggestions skip listed albums; stop scanning after this many pool rows. */
-const SUGGESTION_SCAN = 500;
 
 export type YearListEntry = {
 	_id: Id<"albumYearListEntries">;
@@ -91,47 +86,19 @@ export async function listYear(
 	return { entries, poolCount: pool.length };
 }
 
-/**
- * Pool albums not on the list: matches for a term, else the most recently
- * heard.
- */
-export async function searchYearPool(
+/** Every album in the year's pool, most recently heard first. */
+export async function listYearPool(
 	ctx: QueryCtx,
-	args: UserYear & { term: string },
+	args: UserYear,
 ): Promise<PoolHit[]> {
-	const term = args.term.trim();
-	const hits: PoolHit[] = [];
-
-	if (term === "") {
-		let scanned = 0;
-		for await (const row of ctx.db
-			.query("albumYearPool")
-			.withIndex("by_user_year_lastListenedAt", (q) =>
-				q.eq("userId", args.userId).eq("year", args.year),
-			)
-			.order("desc")) {
-			scanned += 1;
-			if (!(await isListed(ctx, args, row.albumId))) hits.push(toHit(row));
-			if (hits.length >= SUGGESTION_LIMIT || scanned >= SUGGESTION_SCAN) break;
-		}
-		return hits;
-	}
-
 	const rows = await ctx.db
 		.query("albumYearPool")
-		.withSearchIndex("search_text", (q) =>
-			q
-				.search("searchText", term)
-				.eq("userId", args.userId)
-				.eq("year", args.year),
+		.withIndex("by_user_year_lastListenedAt", (q) =>
+			q.eq("userId", args.userId).eq("year", args.year),
 		)
-		.take(SEARCH_SCAN);
-	for (const row of rows) {
-		if (await isListed(ctx, args, row.albumId)) continue;
-		hits.push(toHit(row));
-		if (hits.length >= SEARCH_LIMIT) break;
-	}
-	return hits;
+		.order("desc")
+		.take(MAX_POOL_COUNT);
+	return rows.map(toHit);
 }
 
 /**

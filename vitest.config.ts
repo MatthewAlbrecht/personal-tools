@@ -34,6 +34,7 @@ export default defineConfig({
 			"convex/rooleases-dedupe.test.ts",
 			"src/lib/rooleases-dedupe.test.ts",
 			"src/lib/year-list-order.test.ts",
+			"src/lib/fuzzy-filter.test.ts",
 			"convex/year-list.test.ts",
 		],
 		exclude: ["**/node_modules/**", "**/dist/**", ".worktrees/**"],
