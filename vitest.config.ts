@@ -37,6 +37,7 @@ export default defineConfig({
 			"src/lib/year-list-order.test.ts",
 			"src/lib/fuzzy-filter.test.ts",
 			"convex/year-list.test.ts",
+			"convex/lineup-wheel.test.ts",
 		],
 		exclude: ["**/node_modules/**", "**/dist/**", ".worktrees/**"],
 	},

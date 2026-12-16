@@ -2,9 +2,9 @@
 
 import type * as React from "react";
 import { Button } from "~/components/ui/button";
+import type { LineupArtist } from "~/lib/lineup-wheel/lineup";
 import { finishZoomScale, sliceColorIndex } from "~/lib/lineup-wheel/wheel";
 import { cn } from "~/lib/utils";
-import type { LineupArtist } from "../_utils/lineup";
 
 // Deliberate fixed palette, like a printed game wheel: it reads the same in
 // light and dark mode, and the dark slice text stays legible on every color.

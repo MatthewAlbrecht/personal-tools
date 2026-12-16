@@ -86,6 +86,17 @@ const zineDisplaySettingsValidator = v.object({
 });
 
 export default defineSchema({
+	lineupWheel: defineTable({
+		excluded: v.array(v.string()),
+		count: v.number(),
+		series: v.number(),
+	}),
+	lineupSpins: defineTable({
+		series: v.number(),
+		name: v.string(),
+		at: v.union(v.number(), v.null()),
+	}).index("by_series", ["series"]),
+
 	folioSocietyConfig: defineTable({
 		startId: v.number(),
 		endId: v.number(),

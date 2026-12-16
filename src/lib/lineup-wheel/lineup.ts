@@ -115,4 +115,11 @@ export const INITIAL_RESULTS = [
 	"Cool Banana",
 	"Roo Nostalgia",
 	"Victoryland",
+	"Slayyyter",
+	"Genesis Owusu",
+	"Heathers",
+	"Grace Ives",
+	"Racing Mount Pleasant",
+	"Silversun Pickups",
+	"Kurt Vile & The Violators",
 ].map((name) => ({ name, at: null }));
