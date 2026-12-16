@@ -17,16 +17,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { nextSpinRotation, sliceAtPointer } from "~/lib/lineup-wheel/wheel";
 import { cn } from "~/lib/utils";
 import { SpinWheel } from "./_components/spin-wheel";
-import { LINEUP, type LineupArtist } from "./_utils/lineup";
+import { INITIAL_RESULTS, LINEUP, type LineupArtist } from "./_utils/lineup";
 
-type SpinResult = { name: string; at: number };
+type SpinResult = { name: string; at: number | null };
 
 export default function LineupWheelPage(): React.ReactElement {
 	const [order, setOrder] = useState<string[]>(() =>
 		LINEUP.map((artist) => artist.name),
 	);
-	const [excluded, setExcluded] = useState<string[]>([]);
-	const [results, setResults] = useState<SpinResult[]>([]);
+	const [excluded, setExcluded] = useState<string[]>(() =>
+		INITIAL_RESULTS.map(({ name }) => name),
+	);
+	const [results, setResults] = useState<SpinResult[]>(INITIAL_RESULTS);
 	const [rotation, setRotation] = useState(0);
 	const [spinning, setSpinning] = useState(false);
 	// Kept after the dialog closes so its content doesn't blank out mid-fade.
@@ -233,7 +235,9 @@ export default function LineupWheelPage(): React.ReactElement {
 											{result.name}
 										</span>
 										<span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-											{format(result.at, "h:mm a")}
+											{result.at === null
+												? "Earlier"
+												: format(result.at, "h:mm a")}
 										</span>
 									</li>
 								))}
