@@ -30,6 +30,7 @@ export default defineConfig({
 			"src/lib/collapse-repeated-lyrics.test.ts",
 			"convex/zine-track-settings.test.ts",
 			"src/lib/zine/zine-second-page.test.ts",
+			"src/lib/lineup-wheel/**/*.test.ts",
 			"src/middleware.test.ts",
 			"convex/rooleases-dedupe.test.ts",
 			"src/lib/rooleases-dedupe.test.ts",

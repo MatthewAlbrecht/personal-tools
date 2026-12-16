@@ -94,6 +94,7 @@ export const APP_NAV_GROUPS: AppNavGroup[] = [
 				href: "/concerts/upcoming",
 				matchPrefixes: ["/concerts"],
 			},
+			{ id: "lineup-wheel", label: "Lineup Wheel", href: "/lineup-wheel" },
 			{ id: "tracks", label: "Tracks", href: "/albums/tracks" },
 			{ id: "enrichment", label: "Enrichment", href: "/album-enrichment" },
 			{
