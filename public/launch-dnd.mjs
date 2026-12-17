@@ -356,7 +356,8 @@ export function initializeLaunchDnd(options) {
 			index: session.index,
 			exactSlot: true,
 		};
-		return operationFromDrop(session.sourceIdentity, target);
+		const operation = operationFromDrop(session.sourceIdentity, target);
+		return options.mapOperation?.(operation, session.baseLayout) ?? operation;
 	}
 
 	function previewKeyboardSession(session) {
@@ -832,7 +833,9 @@ export function initializeLaunchDnd(options) {
 
 	function updatePreview(session) {
 		let target = resolveDropTarget(session);
-		const operation = operationFromDrop(session.sourceIdentity, target);
+		const drop = operationFromDrop(session.sourceIdentity, target);
+		const operation =
+			options.mapOperation?.(drop, session.previewBaseLayout) ?? drop;
 		const previewResult =
 			operation && session.previewBaseLayout
 				? commitPreview(session.previewBaseLayout, operation)
@@ -851,7 +854,8 @@ export function initializeLaunchDnd(options) {
 		clearPreview(session);
 		session.targetKey = targetKey;
 		session.target = target;
-		session.previewOperation = target.valid && !restingAtOrigin ? operation : null;
+		session.previewOperation =
+			target.valid && !restingAtOrigin ? operation : null;
 		session.previewResult =
 			target.valid && !restingAtOrigin ? previewResult : null;
 		session.overlay.style.opacity = target.valid ? "1" : "0.55";

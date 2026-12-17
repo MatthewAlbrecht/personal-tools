@@ -194,6 +194,14 @@ async function installHarness(page, options = {}) {
 	);
 }
 
+async function expectNewTab(page, hash, click) {
+	const opened = page.context().waitForEvent("page");
+	await click();
+	const tab = await opened;
+	await expect(tab).toHaveURL(new RegExp(`#${hash}$`));
+	await tab.close();
+}
+
 async function openLaunch(page, options) {
 	await installHarness(page, options);
 	await page.goto("/launch.html");
@@ -397,8 +405,9 @@ test("failed enhancement preserves links and context menus", async ({
 	expect(await page.evaluate(() => Boolean(window.launchDndController))).toBe(
 		false,
 	);
-	await page.locator("#pad").getByTitle("Beta").click();
-	await expect(page).toHaveURL(/#beta$/);
+	await expectNewTab(page, "beta", () =>
+		page.locator("#pad").getByTitle("Beta").click(),
+	);
 	await page.locator("#pad").getByTitle("Beta").click({ button: "right" });
 	await expect(page.locator(".menu")).toBeVisible();
 });
@@ -505,8 +514,9 @@ test("mouse threshold, live displacement, exact Pad insertion, click, and contex
 	await page.evaluate(() => window.__launchFixture.resolveNext());
 	await expect(page.locator("#status")).toHaveText("");
 
-	await page.locator("#pad").getByTitle("Beta").click();
-	await expect(page).toHaveURL(/#beta$/);
+	await expectNewTab(page, "beta", () =>
+		page.locator("#pad").getByTitle("Beta").click(),
+	);
 	await page.locator("#pad").getByTitle("Beta").click({ button: "right" });
 	await expect(page.locator(".menu")).toBeVisible();
 	await page.keyboard.press("Escape");
@@ -525,6 +535,8 @@ test("mouse threshold, live displacement, exact Pad insertion, click, and contex
 test("autoscroll starts at the viewport edge and recomputes the target", async ({
 	page,
 }) => {
+	// Use the stacked layout so scrolling up from Pinned crosses the Top grid.
+	await page.setViewportSize({ width: 390, height: 800 });
 	await openLaunch(page);
 	await page.evaluate(() => {
 		document.body.style.minHeight = "300vh";
@@ -1425,7 +1437,8 @@ test("synthetic touch covers tap focus, long-press boundaries, and drop without 
 			"Real native iOS Safari touch (UIKit gesture arbitration, scroll versus long-press, haptics) cannot be automated by Playwright WebKit. This test dispatches synthetic touch PointerEvents through the production handlers; it is not a native touch pass. Verify on a physical iPhone.",
 	});
 	await openLaunch(page);
-	const selector = '#pad [data-drag-handle][data-sort-id="gamma"]';
+	const selector =
+		'.board [data-drag-handle][data-zone="pinned"][data-sort-id="gamma"]';
 	const gamma = page.locator(selector);
 	const overlay = page.locator(".launch-drag-overlay");
 	await expect(gamma).toHaveCSS("touch-action", "pan-y");
@@ -1659,8 +1672,9 @@ for (const mode of ["delayed", "failed"]) {
 		await page.keyboard.press("Escape");
 		await expect(page.locator(".menu")).toHaveCount(0);
 
-		await page.locator("#pad").getByTitle("Beta").click();
-		await expect(page).toHaveURL(/#beta$/);
+		await expectNewTab(page, "beta", () =>
+			page.locator("#pad").getByTitle("Beta").click(),
+		);
 		expect(
 			await page.evaluate(() => window.__launchFixture.operations()),
 		).toEqual([]);
@@ -1719,8 +1733,7 @@ test("a completed or canceled drag swallows only its own click", async ({
 	expect(new URL(page.url()).hash).toBe("");
 	await page.evaluate(() => window.__launchFixture.resolveNext());
 
-	await gammaLink.click();
-	await expect(page).toHaveURL(/#gamma$/);
+	await expectNewTab(page, "gamma", () => gammaLink.click());
 	expect(
 		await page.evaluate(() =>
 			window.__launchFixture.calls
@@ -1744,10 +1757,7 @@ test("a completed or canceled drag swallows only its own click", async ({
 	expect(await padOrder(page, "pinned")).toEqual(["delta", "gamma"]);
 	expect(await padOrder(page, "top")).toEqual(["alpha", "beta"]);
 
-	await page
-		.locator('[data-drop-zone="pinned"] > [data-sort-id="delta"] a.pin')
-		.click();
-	await expect(page).toHaveURL(/#delta$/);
+	await expectNewTab(page, "delta", () => deltaRow.locator("a.pin").click());
 	expect(
 		await page.evaluate(() =>
 			window.__launchFixture.calls
@@ -1776,8 +1786,7 @@ test("project gap targeting never covers project tile links", async ({
 			};
 		}, probe),
 	).toEqual({ gap: false, title: "Alpha prod" });
-	await page.mouse.click(probe.x, probe.y);
-	await expect(page).toHaveURL(/#alpha$/);
+	await expectNewTab(page, "alpha", () => page.mouse.click(probe.x, probe.y));
 
 	const from = await center(
 		page.getByRole("button", { name: "Move One project", exact: true }),
@@ -1854,4 +1863,78 @@ test("rerenders keep a focused link a link and drops expose a visible handle", a
 	expect(
 		await page.evaluate(() => document.activeElement?.matches(":focus")),
 	).toBe(true);
+});
+
+test("quick links use saved URLs, row-first keys and visible drag positions", async ({
+	page,
+}) => {
+	const layout = seededLayout();
+	const targets = {
+		1: "mail.google.com/mail/u/0/#inbox",
+		2: "mail.google.com/mail/u/1/#inbox",
+		3: "calendar.google.com/calendar/u/0/r",
+		4: "calendar.google.com/calendar/u/1/r/week",
+		5: "github.com/example/athena-infrastructure/pulls",
+		6: "github.com/example/athena-auth-docs/pulls",
+		7: "github.com/example/platform-frontend/pulls",
+		8: "github.com/example/core/pulls",
+		q: "chatgpt.com/",
+		w: "workforcenow.adp.com/theme/index.html",
+		e: "www.meetup.com/denver-record-club/",
+		r: "fmhy.net/videopiracyguide#streaming-sites",
+	};
+	for (const [key, path] of Object.entries(targets)) {
+		const pinned = key === "r";
+		layout.bookmarks.unshift({
+			_id: key,
+			_creationTime: 1,
+			title: key,
+			url: `https://${path}`,
+			tags: [pinned ? "pinned" : "top"],
+			projects: [],
+		});
+	}
+	for (const zone of ["top", "pinned"]) {
+		layout.bookmarks
+			.filter((item) => item.tags.includes(zone))
+			.forEach((item, index) => {
+				item.padPosition = index;
+			});
+	}
+	await openLaunch(page, { layout });
+	await page.evaluate(() => {
+		window.opened = [];
+		document.addEventListener("click", (event) => {
+			const link = event.target.closest("a");
+			if (!link) return;
+			event.preventDefault();
+			window.opened.push(link.href);
+		});
+	});
+	for (const [key, path] of Object.entries(targets)) {
+		const link = page.locator(`[aria-keyshortcuts="${key}"]`);
+		await expect(link).toHaveAttribute("href", `https://${path}`);
+		await expect(link.locator("kbd")).toHaveText(key.toUpperCase());
+		await page.keyboard.press(key);
+	}
+	await page.keyboard.press("Control+1");
+	await page.keyboard.press("c");
+	await page.keyboard.press("2");
+	await page.keyboard.press("Escape");
+	expect(await page.evaluate(() => window.opened)).toEqual(
+		Object.values(targets).map((path) => `https://${path}`),
+	);
+	await expect(page.locator("#pad .top-grid .tile")).toHaveCount(2);
+	await expect(page.locator("#pad .row-list .row")).toHaveCount(1);
+	await page.locator('#pad [data-drag-handle][data-sort-id="beta"]').focus();
+	await page.keyboard.press("Space");
+	await page.keyboard.press("Home");
+	await page.keyboard.press("Enter");
+	await expect
+		.poll(() =>
+			page.evaluate(
+				() => window.__launchFixture.operations()[0]?.operation.targetIndex,
+			),
+		)
+		.toBe(11);
 });

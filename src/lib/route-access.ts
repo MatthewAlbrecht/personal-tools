@@ -44,6 +44,10 @@ const PUBLIC_EXACT = new Set([
 	"/api/yugioh/automation",
 	// Launch page (static public/launch.html): it loads these modules and /api/launch-config from the same origin
 	"/launch.html",
+	"/launch-icons/adp.svg",
+	"/launch-icons/chatgpt.svg",
+	"/launch-icons/meetup.png",
+	"/launch-icons/streams.png",
 	"/launch-dnd.mjs",
 	"/launch-model.mjs",
 	"/api/launch-config",
